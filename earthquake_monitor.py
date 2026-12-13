@@ -1,28 +1,29 @@
 #!/usr/bin/env python3
 """
 Earthquake Monitor - Lists recent earthquakes near Pakistan
-using the USGS Earthquake API.
+using the USGS Earthquake API (live data).
+
+Usage:
+    python earthquake_monitor.py
+    python earthquake_monitor.py --days 7 --min-mag 4.0
 """
 
+import argparse
 import requests
 from datetime import datetime, timedelta, timezone
 
 
 # Bounding box roughly covering Pakistan and nearby regions
-# (includes Afghanistan border areas, parts of Iran, India, China, etc.)
 MIN_LAT = 23.0
 MAX_LAT = 38.0
 MIN_LON = 60.0
 MAX_LON = 80.0
 
-MIN_MAGNITUDE = 3.0
-DAYS_BACK = 14
 
-
-def fetch_earthquakes():
+def fetch_earthquakes(days_back: int = 14, min_magnitude: float = 3.0):
     """Fetch recent earthquakes in the Pakistan region from USGS."""
     end_time = datetime.now(timezone.utc)
-    start_time = end_time - timedelta(days=DAYS_BACK)
+    start_time = end_time - timedelta(days=days_back)
 
     params = {
         "format": "geojson",
@@ -32,7 +33,7 @@ def fetch_earthquakes():
         "maxlatitude": MAX_LAT,
         "minlongitude": MIN_LON,
         "maxlongitude": MAX_LON,
-        "minmagnitude": MIN_MAGNITUDE,
+        "minmagnitude": min_magnitude,
         "orderby": "time",
         "limit": 50,
     }
@@ -56,15 +57,32 @@ def format_time(timestamp_ms) -> str:
 
 
 def main():
+    parser = argparse.ArgumentParser(
+        description="List recent earthquakes near Pakistan using live USGS data."
+    )
+    parser.add_argument(
+        "--days",
+        type=int,
+        default=14,
+        help="Number of days to look back (default: 14)",
+    )
+    parser.add_argument(
+        "--min-mag",
+        type=float,
+        default=3.0,
+        help="Minimum magnitude to include (default: 3.0)",
+    )
+    args = parser.parse_args()
+
     print("=" * 60)
     print("  EARTHQUAKE MONITOR - Pakistan & Nearby Region")
     print("=" * 60)
-    print(f"Searching for earthquakes (M >= {MIN_MAGNITUDE}) in the last {DAYS_BACK} days...")
+    print(f"Searching for earthquakes (M >= {args.min_mag}) in the last {args.days} days...")
     print(f"Region: lat {MIN_LAT}-{MAX_LAT}, lon {MIN_LON}-{MAX_LON}")
     print()
 
     try:
-        data = fetch_earthquakes()
+        data = fetch_earthquakes(days_back=args.days, min_magnitude=args.min_mag)
     except requests.RequestException as e:
         print(f"Error fetching data from USGS API: {e}")
         return
