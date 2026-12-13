@@ -43,13 +43,16 @@ def fetch_earthquakes():
     return response.json()
 
 
-def format_time(iso_time: str) -> str:
-    """Convert ISO time string to a readable local-friendly format."""
+def format_time(timestamp_ms) -> str:
+    """Convert USGS millisecond timestamp to readable UTC string."""
+    if timestamp_ms is None:
+        return "Unknown"
     try:
-        dt = datetime.fromisoformat(iso_time.replace("Z", "+00:00"))
+        ts = timestamp_ms / 1000
+        dt = datetime.fromtimestamp(ts, tz=timezone.utc)
         return dt.strftime("%Y-%m-%d %H:%M UTC")
     except Exception:
-        return iso_time
+        return str(timestamp_ms)
 
 
 def main():
@@ -77,13 +80,10 @@ def main():
         props = feature.get("properties", {})
         mag = props.get("mag", "?")
         place = props.get("place", "Unknown location")
-        time_str = format_time(props.get("time", "") / 1000 if isinstance(props.get("time"), (int, float)) else props.get("time", ""))
-        # USGS time is in milliseconds since epoch
-        if isinstance(props.get("time"), (int, float)):
-            ts = props["time"] / 1000
-            time_str = datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d %H:%M UTC")
+        time_str = format_time(props.get("time"))
 
-        depth = feature.get("geometry", {}).get("coordinates", [None, None, None])[2]
+        coords = feature.get("geometry", {}).get("coordinates", [None, None, None])
+        depth = coords[2] if len(coords) > 2 else None
         depth_str = f"{depth:.1f} km" if depth is not None else "Unknown"
 
         print(f"{i:2d}. Magnitude {mag}")
